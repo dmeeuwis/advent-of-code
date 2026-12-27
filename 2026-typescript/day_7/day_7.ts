@@ -66,5 +66,57 @@ while ((line = queue.shift()) !== undefined) {
 }
 
 console.log(locations);
-console.log(locations.get('SHOVEL'));
-console.log(locations.get('X'));
+console.log("SHOVEL: " + locations.get('SHOVEL'));
+console.log("X: " + locations.get('X'));
+console.log("CD: " + locations.get('CD'));
+console.log("PVDV: " + locations.get('PVDV'));
+
+// Part 2: hand the whole system to z3 to solve
+const target = Deno.args[1] ?? 'X';
+
+const num = (n: number) => (n < 0 ? `(- ${-n})` : `${n}`);
+const names = new Set<string>();
+const asserts: string[] = [];
+for (const l of lines) {
+    let m: RegExpMatchArray | null;
+    if ((m = l.match(/^([A-Z]+) is at (-?\d+),(-?\d+)$/))) {
+        names.add(m[1]);
+        asserts.push(`(assert (= ${m[1]}_x ${num(Number(m[2]))}))`);
+        asserts.push(`(assert (= ${m[1]}_y ${num(Number(m[3]))}))`);
+    } else if ((m = l.match(/^([A-Z]+) is ([+-]\d+),([+-]\d+) from ([A-Z]+)$/))) {
+        names.add(m[1]).add(m[4]);
+        asserts.push(`(assert (= ${m[1]}_x (+ ${m[4]}_x ${num(Number(m[2]))})))`);
+        asserts.push(`(assert (= ${m[1]}_y (+ ${m[4]}_y ${num(Number(m[3]))})))`);
+    } else if ((m = l.match(/^([A-Z]+) is between ([A-Z]+) and ([A-Z]+)$/))) {
+        names.add(m[1]).add(m[2]).add(m[3]);
+        asserts.push(`(assert (= (* 2 ${m[1]}_x) (+ ${m[2]}_x ${m[3]}_x)))`);
+        asserts.push(`(assert (= (* 2 ${m[1]}_y) (+ ${m[2]}_y ${m[3]}_y)))`);
+    }
+}
+
+const declares = [...names].flatMap((n) => [
+    `(declare-const ${n}_x Real)`,
+    `(declare-const ${n}_y Real)`,
+]);
+
+async function runZ3(path: string, extraAsserts: string[], queries: string[] = []): Promise<string> {
+    const smt = [...declares, ...asserts, ...extraAsserts, '(check-sat)', ...queries].join("\n") + "\n";
+    await Deno.writeTextFile(path, smt);
+    const { stdout, stderr } = await new Deno.Command('z3', { args: [path] }).output();
+    return new TextDecoder().decode(stdout) + new TextDecoder().decode(stderr);
+}
+
+const solved = await runZ3('day7.smt2', [], [`(get-value (${target}_x ${target}_y))`]);
+console.log(`z3 says:\n${solved}`);
+
+const valueOf = (axis: string) =>
+    solved.match(new RegExp(`\\(${target}_${axis} ([^()]+|\\([^()]*\\))\\)`))?.[1];
+const [vx, vy] = [valueOf('x'), valueOf('y')];
+console.log(`${target}: ${vx},${vy}`);
+
+if (vx && vy) {
+    const check = await runZ3('day7_unique.smt2', [
+        `(assert (not (and (= ${target}_x ${vx}) (= ${target}_y ${vy}))))`,
+    ]);
+    console.log(`Could ${target} be anywhere else? z3: ${check.trim()} (unsat = no, answer is forced)`);
+}
