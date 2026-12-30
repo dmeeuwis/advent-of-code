@@ -1,12 +1,7 @@
-const input = await Deno.readTextFile(Deno.args[0] ?? 'input.txt');
-const lines: string[] = input.trimEnd().split("\n");
-let grid: string[][] = lines.map( (line) => line.split(''));
-console.log(grid);
+export type Tile = '|' | '-' | 'F' | '7' | 'L' | 'J';
+export type Dir = 'up' | 'down' | 'left' | 'right';
 
-type Tile = '|' | '-' | 'F' | '7' | 'L' | 'J';
-type Dir = 'up' | 'down' | 'left' | 'right';
-
-const TIMES: Record<Tile, number> = {
+export const TIMES: Record<Tile, number> = {
 	'|': 2,
 	'-': 3,
 	'F': 5,
@@ -15,26 +10,24 @@ const TIMES: Record<Tile, number> = {
 	'J': 13,
 }
 
-const DIRS: Record<Dir, [dx: number, dy: number, opposite: Dir]> = {
+export const DIRS: Record<Dir, [dx: number, dy: number, opposite: Dir]> = {
 	up:    [0, -1, 'down'],
 	down:  [0,  1, 'up'],
 	left:  [-1, 0, 'right'],
 	right: [1,  0, 'left'],
 };
 
-const pieces: Record<Tile, Dir[]> = {
+export const pieces: Record<Tile, Dir[]> = {
 	'|': ['up', 'down'],    '-': ['left', 'right'],
 	'F': ['down', 'right'], '7': ['down', 'left'],
 	'L': ['up', 'right'],   'J': ['up', 'left'],
 };
 
-console.log(pieces);
-
-function isTile(c: string | undefined): c is Tile {
+export function isTile(c: string | undefined): c is Tile {
 	return c !== undefined && c in pieces;
 }
 
-function fits(grid: string[][], x: number, y: number, shape: Tile): boolean {
+export function fits(grid: string[][], x: number, y: number, shape: Tile): boolean {
 	for(const [dir, [dx, dy, opposite]] of Object.entries(DIRS) as [Dir, [number, number, Dir]][]){
 		const neighbour = grid[y + dy]?.[x + dx];
 		const wantsToConnect = pieces[shape].includes(dir);
@@ -50,12 +43,16 @@ function fits(grid: string[][], x: number, y: number, shape: Tile): boolean {
 	return true;
 }
 
-function fillInSpace(grid:string[][], x:number, y:number): boolean {
+export function possibleShapes(grid: string[][], x: number, y: number): Tile[] {
+	return (Object.keys(pieces) as Tile[]).filter((shape) => fits(grid, x, y, shape));
+}
+
+export function fillInSpace(grid:string[][], x:number, y:number): boolean {
 	if(grid[y][x] != '.'){
 		return false;
 	}
 
-	const possible = (Object.keys(pieces) as Tile[]).filter((shape) => fits(grid, x, y, shape));
+	const possible = possibleShapes(grid, x, y);
 	if(possible.length === 1){
 		grid[y][x] = possible[0];
 		return true;
@@ -63,7 +60,7 @@ function fillInSpace(grid:string[][], x:number, y:number): boolean {
 	return false;
 }
 
-function fillInMap(grid: string[][]): [string[][], boolean] {
+export function fillInMap(grid: string[][]): [string[][], boolean] {
     const gridCopy = structuredClone(grid);
     let changed = false;
     for(let y = 0; y < grid.length; y++){
@@ -76,7 +73,7 @@ function fillInMap(grid: string[][]): [string[][], boolean] {
     return [gridCopy, changed];
 }
 
-function calculateTime(grid: string[][]): number {
+export function calculateTime(grid: string[][]): number {
     let totalTime = 0;
     for(let y = 0; y < grid.length; y++){
         for(let x = 0; x < grid[y].length; x++){
@@ -90,15 +87,20 @@ function calculateTime(grid: string[][]): number {
     return totalTime;
 }
 
-while(true){
-	const [newGrid, changed] = fillInMap(grid);
-	console.log(newGrid);
-	if(!changed){
-		console.log("All done!");
-		const time = calculateTime(grid);
-		console.log("Total time: " + time);
-		break;
+// Only runs when this file is launched directly, not when it's imported.
+if(import.meta.main){
+	const input = await Deno.readTextFile(Deno.args[0] ?? 'input.txt');
+	const lines: string[] = input.trimEnd().split("\n");
+	let grid: string[][] = lines.map( (line) => line.split(''));
+
+	while(true){
+		const [newGrid, changed] = fillInMap(grid);
+		if(!changed){
+			console.log("All done!");
+			const time = calculateTime(grid);
+			console.log("Total time: " + time);
+			break;
+		}
+		grid = newGrid;
 	}
-	grid = newGrid;
-	console.log();
 }
