@@ -54,47 +54,36 @@ function findDistancesFromRobot(region:string[][], robot:number[]):number[][] {
 }
 
 
-function getBijections<T, U>(arr1: readonly T[], arr2: readonly U[]): [T, U][][] {
-  if (arr1.length !== arr2.length) {
-    throw new Error("Arrays must be of equal length for a 1-to-1 bijection.");
-  }
+function findShortestCombinationOfRoutes(robotRoutes: Map<number[], Map<number[], number>>, robots: number[][], shelters: number[][]): number {
+  const cost = robots.map(r => shelters.map(s => robotRoutes.get(r)!.get(s)!));
+  const n = robots.length;
+  const used = new Array<boolean>(n).fill(false);
+  let best = Infinity;
 
-  // Helper to generate all permutations of the second array
-  const permute = (items: readonly U[]): U[][] => {
-    if (items.length <= 1) return [[...items]];
+  // prune to reduce the factorial permutations
+  const search = (robot: number, costSoFar: number) => {
+    if (robot === n) { best = Math.min(best, costSoFar); return; }
 
-    const result: U[][] = [];
-    for (let i = 0; i < items.length; i++) {
-      const current = items[i];
-      const remaining = [...items.slice(0, i), ...items.slice(i + 1)];
-
-      for (const perm of permute(remaining)) {
-        result.push([current, ...perm]);
-      }
+    let bound = costSoFar;
+    for (let r = robot; r < n; r++) {
+      let m = Infinity;
+      for (let s = 0; s < n; s++) if (!used[s]) m = Math.min(m, cost[r][s]);
+      bound += m;
     }
-    return result;
+    if (bound >= best) return;
+
+    const order = [...Array(n).keys()]
+      .filter(s => !used[s])
+      .sort((a, b) => cost[robot][a] - cost[robot][b]);
+    for (const s of order) {
+      used[s] = true;
+      search(robot + 1, costSoFar + cost[robot][s]);
+      used[s] = false;
+    }
   };
 
-  // Zip the fixed first array with each permutation of the second array
-  return permute(arr2).map(perm =>
-    arr1.map((item, index): [T, U] => [item, perm[index]])
-  );
-}
-function findShortestCombinationOfRoutes(robotRoutes: Map<number[], Map<number[], number>>, robots: number[][], shelters: number[][]): number {
-   const allCombinations = getBijections(robots, shelters);
-
-   let minCost = 999999999;
-   for(const bijection of allCombinations){
-       let cost = 0;
-       for(const robotShelter of bijection){
-           cost += robotRoutes.get(robotShelter[0])!.get(robotShelter[1])!;
-       }
-	   if(cost < minCost){
-	       minCost = cost;
-	   }
-   }
-
-   return minCost;
+  search(0, 0);
+  return best;
 }
 
 const shortestRoutesPerRegion: number[] = [];
