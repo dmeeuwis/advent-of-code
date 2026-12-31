@@ -9,7 +9,7 @@ import {
     calculateTime,
 } from './day_9.ts';
 
-function deduce(grid: string[][]): string[][] {
+function part1(grid: string[][]): string[][] {
     while(true){
         const [newGrid, changed] = fillInMap(grid);
         if(!changed){
@@ -44,7 +44,7 @@ function walk(
     }
 }
 
-function hasSmallLoop(grid: string[][], totalCells: number): boolean {
+function checkForSmallLoop(grid: string[][], totalCells: number): boolean {
     const visited: boolean[][] = grid.map((row) => row.map(() => false));
     for(let y = 0; y < grid.length; y++){
         for(let x = 0; x < grid[y].length; x++){
@@ -65,9 +65,9 @@ function hasSmallLoop(grid: string[][], totalCells: number): boolean {
     return false;
 }
 function solve(grid: string[][], totalCells: number): string[][] | null {
-    grid = deduce(grid);
+    grid = part1(grid);
 
-    if(hasSmallLoop(grid, totalCells)){
+    if(checkForSmallLoop(grid, totalCells)){
         return null;
     }
 
